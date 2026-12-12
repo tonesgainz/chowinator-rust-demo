@@ -1,5 +1,7 @@
 # Chowinator · Rust demo
 
+[![Rust checks](https://github.com/tonesgainz/chowinator-rust-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/tonesgainz/chowinator-rust-demo/actions/workflows/ci.yml)
+
 Should a research team replicate a claim about seed germination? Four synthetic reports look promising at first glance. Two come from the same lab, and that changes the decision.
 
 ## Run it
