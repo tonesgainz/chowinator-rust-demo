@@ -1,5 +1,7 @@
 # Chowinator · Rust demo
 
+[![Rust checks](https://github.com/tonesgainz/chowinator-rust-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/tonesgainz/chowinator-rust-demo/actions/workflows/ci.yml)
+
 A small Rust CLI that turns synthetic research evidence into an auditable venture decision. It does not collect data, call a model, or assert real customers, payments, or traction.
 
 ```sh
