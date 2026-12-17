@@ -2,41 +2,32 @@
 
 [![Rust checks](https://github.com/tonesgainz/chowinator-rust-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/tonesgainz/chowinator-rust-demo/actions/workflows/ci.yml)
 
-Should a research team replicate a claim about seed germination? Four synthetic reports look promising at first glance. Two come from the same lab, and that changes the decision.
-
-## Run it
-
-With stable Rust installed, clone the repo and run the demo. It uses only the standard library and runs offline.
+A small Rust CLI that turns synthetic research evidence into an auditable venture decision. It does not collect data, call a model, or assert real customers, payments, or traction.
 
 ```sh
-git clone https://github.com/tonesgainz/chowinator-rust-demo.git
-cd chowinator-rust-demo
-cargo run --quiet
+cargo run --locked -- pilot-ready
 ```
 
-```text
-Synthetic claim: Seed coating improves germination.
-4 reports from 3 labs
-+1  Aspen Lab (Supports)
--1  Bay Lab (Contradicts)
-+1  Cedar Lab (Supports)
-Hold | score 1 | advance to replication at 2 or above
-```
+This prints **70/100**, **PilotCandidate**, and the contribution from each evidence item, including items that scored zero because they are simulations or their category cap was reached. Try `simulation-only` for **Hold** or `research-only` for **Investigate**. No keys, network access, or dependencies beyond Rust 1.78 or newer.
 
-## Why count each lab once?
+## Design
 
-Counting reports would give Cedar two votes and bring the score to 2. I chose to group findings by lab in a `BTreeMap` so repeating a report cannot push a claim across the threshold. Sorted keys also keep the explanation reproducible. Conflicting findings from one lab become `Mixed` and contribute zero regardless of input order.
+Typed evidence categories → validation and deduplication → bounded scoring → a separate commercial gate → reason and contribution trace.
 
-This illustrative rule assumes lab names identify independent sources. It loses detail when a single lab runs multiple independent trials. The score is a triage aid, not a probability.
+The scoring library is independent of the CLI. Simulations score zero, each category has a cap, and a high score does not substitute for both a buyer interview and a paid commitment. Ordering by item ID makes the trace reproducible. Duplicate IDs are rejected; the demo does not detect two different IDs that refer to the same event, independently verify receipts, or claim that its weights are calibrated.
 
-## Try changing the decision
+All fixtures are fictional and this repository is standalone. It is a small companion to Chowinator and shares no code, history, private inputs or production integrations with it.
 
-In [src/main.rs](src/main.rs), replace the second Cedar Lab entry with a supporting report from Pine Lab. Run `cargo run --quiet` again. The fourth independent lab brings the score to 2 and the decision becomes `Advance`.
-
-## Verify
+## Checks
 
 ```sh
-cargo fmt --check
+cargo fmt --all -- --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
+
+MIT licensed.
+
+## Contributing
+
+Good first contributions: a dependency-free evidence file format whose validation errors identify the input row, fixtures for contradictory evidence, and calibration of the policy using only permissioned evidence. Keep all fixtures synthetic.

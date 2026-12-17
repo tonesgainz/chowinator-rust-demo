@@ -1,117 +1,46 @@
-use std::collections::BTreeMap;
+#![forbid(unsafe_code)]
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Finding {
-    Supports,
-    Contradicts,
-    Mixed,
-}
+use chowinator_rust_demo::{evaluate, fixture, Kind};
+use std::process::ExitCode;
 
-impl Finding {
-    fn points(self) -> i32 {
-        match self {
-            Self::Supports => 1,
-            Self::Contradicts => -1,
-            Self::Mixed => 0,
-        }
+const USAGE: &str = "Usage: chowinator-rust-demo [simulation-only|research-only|pilot-ready]";
+
+fn main() -> ExitCode {
+    let mut args = std::env::args().skip(1);
+    let name = args.next().unwrap_or_else(|| "pilot-ready".to_owned());
+    if args.next().is_some() {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
     }
-}
-
-#[derive(Debug, PartialEq, Eq)]
-enum Decision {
-    Advance,
-    Hold,
-}
-
-struct Assessment<'a> {
-    sources: BTreeMap<&'a str, Finding>,
-    score: i32,
-    decision: Decision,
-}
-
-const THRESHOLD: i32 = 2;
-
-fn assess<'a>(reports: &[(&'a str, Finding)]) -> Assessment<'a> {
-    let mut sources = BTreeMap::new();
-    for &(source, finding) in reports {
-        sources
-            .entry(source)
-            .and_modify(|previous| {
-                if *previous != finding {
-                    *previous = Finding::Mixed;
-                }
-            })
-            .or_insert(finding);
+    if matches!(name.as_str(), "-h" | "--help") {
+        println!("{USAGE}");
+        return ExitCode::SUCCESS;
     }
-    let score = sources.values().map(|finding| finding.points()).sum();
-    let decision = if score >= THRESHOLD {
-        Decision::Advance
-    } else {
-        Decision::Hold
+    let Some(evidence) = fixture(&name) else {
+        eprintln!("Unknown scenario: {name}\n{USAGE}");
+        return ExitCode::from(2);
     };
-    Assessment {
-        sources,
-        score,
-        decision,
-    }
-}
-
-fn main() {
-    use Finding::*;
-    let reports = [
-        ("Cedar Lab", Supports),
-        ("Cedar Lab", Supports),
-        ("Bay Lab", Contradicts),
-        ("Aspen Lab", Supports),
-    ];
-    let result = assess(&reports);
-    println!("Synthetic claim: Seed coating improves germination.");
-    println!(
-        "{} reports from {} labs",
-        reports.len(),
-        result.sources.len()
-    );
-    for (lab, finding) in result.sources {
-        println!("{:+}  {lab} ({finding:?})", finding.points());
-    }
-    println!(
-        "{:?} | score {} | advance to replication at {THRESHOLD} or above",
-        result.decision, result.score
-    );
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{assess, Decision::*, Finding::*};
-
-    #[test]
-    fn repeated_report_cannot_trigger_replication() {
-        assert_eq!(assess(&[("a", Supports); 3]).decision, Hold);
-    }
-
-    #[test]
-    fn advances_at_threshold_unless_counterevidence_lowers_score() {
-        let mut reports = vec![("a", Supports), ("b", Supports)];
-        assert_eq!(assess(&reports).decision, Advance);
-        reports.push(("c", Contradicts));
-        assert_eq!(assess(&reports).decision, Hold);
-    }
-
-    #[test]
-    fn conflicting_reports_stay_neutral_in_any_order() {
-        for findings in [
-            [Supports, Contradicts, Supports],
-            [Contradicts, Supports, Supports],
-            [Supports, Supports, Contradicts],
-        ] {
-            let result = assess(&findings.map(|f| ("a", f)));
-            assert_eq!(result.sources["a"], Mixed);
-            assert_eq!(result.score, 0);
+    match evaluate(evidence) {
+        Ok(result) => {
+            println!("Synthetic demo: {name}");
+            println!("Score: {}/100", result.score);
+            println!("Decision: {:?}", result.decision);
+            println!("Why: {}", result.reason);
+            for item in result.contributions {
+                let note = if item.capped {
+                    " (category cap reached)"
+                } else if item.kind == Kind::Simulation {
+                    " (simulations never score)"
+                } else {
+                    ""
+                };
+                println!("  {} [{:?}] +{}{note}", item.id, item.kind, item.points);
+            }
+            ExitCode::SUCCESS
         }
-    }
-
-    #[test]
-    fn no_evidence_means_hold() {
-        assert_eq!(assess(&[]).decision, Hold);
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
     }
 }
